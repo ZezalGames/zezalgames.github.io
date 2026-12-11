@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZezalGames</title>
+<meta name="claude:search" content="An immersive 3D studio website for ZezalGames, an independent Android studio. Scrolling flies a camera from an iridescent voxel Z through a running Tetherdash cave, a neon Zel city with police chases and rooftop screens, and a Hwelth leaf clock with floating phone screens, to a giant Z at the end. Includes a playable rope swing and a loading screen, in the style of award-winning WebGL portfolio sites.">
+<meta name="description" content="ZezalGames is an independent studio making Android games and apps: Tetherdash, Zel: Rise of a Hustler and Hwelth.">
+<meta property="og:title" content="ZezalGames"><meta property="og:description" content="Independent studio making Android games and apps: Tetherdash, Zel: Rise of a Hustler and Hwelth."><meta property="og:image" content="https://zezalgames.github.io/hd/td-1.jpg"><meta name="theme-color" content="#0a0910">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=JetBrains+Mono:wght@400;600&family=Figtree:wght@400;600&family=Lilita+One&display=swap">
+<style>
+/* Plan: a fixed WebGL world behind transparent sections; scroll moves the camera between stations (hero, 3 game worlds, finale). */
+:root{--void:#07060f;--panel:#0b0918;--line:#2b2648;--ink:#f3f0ff;--muted:#a9a3c6;--violet:#7b5cff;--gold:#ffc94a;--ice:#7af0ff;--pink:#ff6b9d;
+--d:'Unbounded',system-ui,sans-serif;--b:'Figtree',system-ui,sans-serif;--m:'JetBrains Mono',ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box}html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-stopped{overflow:hidden}body{margin:0;background:var(--void);color:var(--ink);font:400 17px/1.6 var(--b);overflow-x:hidden}
+h1,h2,h3{font-family:var(--d);line-height:1;margin:0;text-wrap:balance}p{margin:0}a{color:inherit}
+.w{max-width:1240px;margin:0 auto;padding-inline:clamp(16px,4vw,40px)}.kicker{font:600 12px/1.4 var(--m);letter-spacing:.18em;color:var(--ice);text-transform:uppercase}
+.muted{color:var(--muted)}:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+#gl{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}main,header,footer{position:relative;z-index:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+
+<style>
+#loader{position:fixed;inset:0;z-index:100;display:grid;place-items:center;pointer-events:auto}
+#loader.gone{visibility:hidden}
+.ld-half{position:absolute;left:0;right:0;height:50.5%;background:var(--void);transition:transform 1s cubic-bezier(.76,0,.24,1)}
+.ld-half.t{top:0}.ld-half.b{bottom:0}
+.ld-half::after{content:"";position:absolute;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#ffffff88,transparent);opacity:0;transition:opacity .3s}
+.ld-half.t::after{bottom:0}.ld-half.b::after{top:0}
+#loader.out .ld-half::after{opacity:1}#loader.out .ld-half.t{transform:translateY(-100%)}#loader.out .ld-half.b{transform:translateY(100%)}
+.ld-in{position:relative;display:grid;justify-items:center;gap:18px;width:min(380px,82vw);transition:opacity .45s,transform .6s cubic-bezier(.76,0,.24,1)}
+#loader.out .ld-in{opacity:0;transform:scale(1.15)}
+.ld-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;width:132px}
+.ld-grid i{aspect-ratio:1;border-radius:3px;background:#ffffff0a;transition:background .25s,transform .35s cubic-bezier(.3,1.6,.5,1),box-shadow .25s}
+.ld-grid i.z{background:#ffffff14}.ld-grid i.on{transform:scale(1.08)}
+.ld-grid i.tw{background:#ffffff26}
+.ld-num{font:800 clamp(72px,15vw,124px)/1 var(--d);letter-spacing:-.05em;font-variant-numeric:tabular-nums;display:flex;align-items:flex-start;gap:4px}
+.ld-num small{font-size:.32em;letter-spacing:0;margin-top:.35em;color:var(--muted)}
+.ld-bar{width:100%;height:2px;background:#ffffff14;overflow:hidden;border-radius:2px}.ld-bar i{display:block;height:100%;background:#f4f2fa;transform-origin:left;transform:scaleX(0)}
+.ld-row{width:100%;display:flex;justify-content:space-between;font:400 11px var(--m);letter-spacing:.2em;color:var(--muted);text-transform:uppercase}
+</style>
+<div id="loader" role="status" aria-live="polite"><div class="ld-half t"></div><div class="ld-half b"></div><div class="ld-in"><div class="ld-grid" id="ldg" aria-hidden="true"></div><div class="ld-num"><span id="ldn">00</span><small>%</small></div><div class="ld-bar"><i id="ldb"></i></div><div class="ld-row"><span id="ldm">Building worlds</span><span>ZEZALGAMES</span></div></div></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<style>
+.hud-top{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px clamp(16px,4vw,40px);font:600 13px var(--m);letter-spacing:.14em;background:linear-gradient(#07060fcc,#07060f00)}
+.mark{display:flex;align-items:center;gap:10px;text-decoration:none}.mark svg{width:22px;height:22px}@media (max-width:520px){.mark span{display:none}}
+.hud-top nav{display:flex;gap:clamp(12px,3vw,32px)}.hud-top nav a{text-decoration:none;color:var(--muted);transition:color .2s}.hud-top nav a:hover{color:var(--ink)}
+@media (max-width:420px){.hud-top{font-size:11px;letter-spacing:.1em}}
+.hud-bot{position:fixed;bottom:16px;left:clamp(16px,4vw,40px);right:clamp(16px,4vw,40px);z-index:0;display:flex;justify-content:space-between;font:400 11px var(--m);letter-spacing:.16em;color:var(--muted);pointer-events:none;font-variant-numeric:tabular-nums}
+.cursor{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:1px solid var(--ice);border-radius:50%;pointer-events:none;z-index:60;transition:width .2s,height .2s,margin .2s,background .2s;mix-blend-mode:difference;display:none}
+.cursor.big{width:64px;height:64px;margin:-32px 0 0 -32px;background:#7af0ff22}
+@media (pointer:fine){.cursor{display:block}}@media (max-width:700px){.hud-bot{display:none}}
+</style>
+<header class="hud-top">
+<a class="mark" href="#top" aria-label="ZezalGames home"><svg viewBox="0 0 7 7" aria-hidden="true"><path fill="#ffc94a" d="M0 0h7v1.4H0zM0 5.6h7V7H0z"/><path fill="#7b5cff" d="M4.6 1.4h1.6L2.4 5.6H.8z"/></svg><span>ZEZALGAMES</span></a>
+<nav aria-label="Main"><a href="#ch-td" data-hover>TETHERDASH</a><a href="#ch-zl" data-hover>ZEL</a><a href="#ch-hw" data-hover>HWELTH</a><a href="#contact" data-hover>CONTACT</a></nav>
+</header>
+<div class="hud-bot" aria-hidden="true"><span id="xy">X 0000 · Y 0000</span><span><span id="cam">CAM Z +24.0</span> · <span id="sp">00%</span></span></div>
+<div class="cursor" id="cur" aria-hidden="true"></div>
+
+<main>
+<style>
+.hero{min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:26px;padding-top:110px;padding-bottom:70px;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.nogl .hero{background:radial-gradient(60% 60% at 75% 45%,#7b5cff33,transparent 70%)}
+.hero h1{font-size:clamp(58px,13.5vw,196px);font-weight:800;letter-spacing:-.04em;display:flex;flex-direction:column;line-height:.86;text-shadow:0 6px 40px #07060f}
+.hero h1 .g{background:linear-gradient(100deg,var(--violet),var(--pink) 45%,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.lede{font-size:clamp(18px,2vw,22px);max-width:34ch;color:#d9d4f0;text-shadow:0 2px 16px #07060f}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{font:600 13px var(--m);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;padding:15px 22px;border:1px solid var(--line);border-radius:999px;background:#151229cc;color:var(--ink);cursor:pointer;transition:background .2s,border-color .2s,transform .2s;display:inline-block}
+.btn:hover{border-color:var(--ice);transform:translateY(-2px)}.btn.primary{background:var(--gold);color:#1a1206;border-color:var(--gold)}.btn.primary:hover{background:#ffd978}
+.play{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font:400 12px var(--m);letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.grab{font:600 12px var(--m);letter-spacing:.14em;text-transform:uppercase;padding:10px 14px;border-radius:999px;border:1px solid var(--pink);background:#ff6b9d1a;color:#ffd0e1;cursor:pointer;touch-action:none}
+.grab.on{background:var(--pink);color:#2a0716}.nogl .play{display:none}@media (max-width:520px){.play span{display:none}}
+</style>
+<section class="w hero" id="top">
+<p class="kicker">Independent studio · Android games and apps</p>
+<h1 aria-label="ZezalGames"><span data-scramble="ZEZAL">ZEZAL</span><span class="g" data-scramble="GAMES">GAMES</span></h1>
+<p class="lede">We make small worlds for your phone: a rope-swinging cave runner, a hustler's open-world city and a health tracker that keeps your data on your device.</p>
+<div class="ctas"><a class="btn primary" href="#ch-td" data-hover>Enter the worlds</a><a class="btn" href="#contact" data-hover>Say hello</a></div>
+<p class="play"><button type="button" class="grab" id="grab" data-hover>Hold to grapple</button><span>or hold anywhere here, then let go to fly</span></p>
+</section>
+
+<style>
+.chapter{position:relative;min-height:200vh;padding-top:18vh}
+.ch-in{position:relative;display:flex;align-items:flex-start}
+.ch-card{max-width:480px;padding:clamp(22px,3vw,32px);border-radius:24px;background:#0b0918e6;box-shadow:0 30px 80px -30px #000;border:1px solid var(--line);display:grid;gap:14px;justify-items:start;--g:var(--gold)}
+.ch-card h2{font-size:clamp(36px,5vw,60px);font-weight:800;letter-spacing:-.03em;color:var(--g)}
+.ch-card .ch-tag{font-size:19px;font-weight:600}.ch-card p:not(.kicker):not(.ch-tag){color:#cfc9e6}
+.ch-card .kicker{color:var(--g)}
+.c-td{--g:#7af0ff}.c-td h2{font-family:'Lilita One',var(--d);font-weight:400;letter-spacing:.01em;color:#ffd84d}
+.c-zl{--g:#ffc94a}.c-zl h2{color:#ffd65a;text-shadow:0 4px 0 #2a1206}.c-hw{--g:#7fb2ff}
+.nogl .chapter{height:auto;padding-block:60px}.nogl .ch-in{position:static;height:auto}
+.ch-card{grid-template-columns:minmax(0,1fr);width:100%}.ch-card>*{min-width:0;max-width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{font:600 11px var(--m);letter-spacing:.14em;text-transform:uppercase;padding:6px 11px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}.chips span:first-child{border-color:var(--g);color:var(--g)}
+.more{width:100%}.more summary{cursor:pointer;font:600 12px var(--m);letter-spacing:.14em;text-transform:uppercase;color:var(--g);list-style:none;display:flex;align-items:center;gap:8px}
+.more summary::-webkit-details-marker{display:none}.more summary::before{content:"+";font-size:16px;transition:transform .2s}.more[open] summary::before{transform:rotate(45deg)}
+.feat{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}.feat li{display:grid;grid-template-columns:20px 1fr;gap:2px 8px;color:var(--muted);font-size:14px;line-height:1.5}
+.feat li::before{content:"";width:10px;height:10px;margin-top:5px;background:var(--g);transform:rotate(45deg);grid-row:span 2}.feat b{color:var(--ink);font-size:15px}
+.strip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px;scrollbar-width:thin}
+.strip img{flex:none;height:150px;width:auto;border-radius:10px;scroll-snap-align:start;border:1px solid var(--line)}.c-zl .strip img{image-rendering:pixelated}
+.ch-card a.more-link{display:inline-block;margin-top:8px;font:600 12px var(--m);letter-spacing:.1em;color:var(--g)}
+@media (max-width:760px){.chapter{padding-top:46vh}.ch-card{max-width:none}}
+</style>
+<section class="chapter" id="ch-td" aria-labelledby="cht-td"><div class="w ch-in"><div class="ch-card c-td">
+<div class="chips"><span>World 1 · Arcade</span><span>Android</span><span>In development</span></div>
+<h2 id="cht-td">Tetherdash</h2>
+<p class="ch-tag">Hold to grapple. Swing. Let go. Fly.</p>
+<p>A one-touch endless arcade runner. Hook the cave ceiling, swing like a pendulum and launch forward, dodging spikes, blades, falling rocks and a collapsing wall.</p>
+<div class="more">
+<ul class="feat">
+<li><b>Perfect releases</b>Let go inside the golden arc for more speed, and chain pad after pad to go faster.</li>
+<li><b>8 cave worlds</b>80 levels with 3 stars each, from Crystal Cave to Storm Peaks, each world with its own music.</li>
+<li><b>More ways to play</b>Endless mode, a Daily challenge, quests and 28 trophies.</li>
+</ul>
+<div class="strip" tabindex="0" aria-label="Tetherdash screenshots">
+<img src="hd/td-1.jpg" width="2400" height="1080" alt="Swinging through Crystal Cave after a Perfect release" loading="lazy">
+<img src="hd/td-2.jpg" width="2400" height="1080" alt="Grabbing a gold launch pad" loading="lazy">
+<img src="hd/td-3.jpg" width="2400" height="1080" alt="Flying through Crystal Cave" loading="lazy">
+<img src="hd/td-4.jpg" width="2400" height="1080" alt="Home menu with Endless, Play and Daily" loading="lazy">
+<img src="hd/td-5.jpg" width="2400" height="1080" alt="Level map for World 1 and World 2" loading="lazy">
+<img src="hd/td-6.jpg" width="2400" height="1080" alt="Daily quests screen" loading="lazy">
+</div>
+</div>
+</div></div></section>
+<section class="chapter" id="ch-zl" aria-labelledby="cht-zl"><div class="w ch-in"><div class="ch-card c-zl">
+<div class="chips"><span>World 2 · Story RPG</span><span>Android</span><span>In development</span></div>
+<h2 id="cht-zl">Zel: Rise of a Hustler</h2>
+<p class="ch-tag">Two friends hustle from nothing to an empire in a city where money is everything.</p>
+<p>A top-down 2D story RPG with open-world driving and action. You play Gary, who arrives in Zel City with his friend Nick, through a four-act story: fight, sneak, run businesses and make choices in dialogue.</p>
+<div class="more">
+<ul class="feat">
+<li><b>Open-world driving</b>A map about 80 times the size of the first city, with traffic, police chases and 11 cars, from a scooter to a limousine.</li>
+<li><b>Fight or sneak</b>Real-time fights, boss battles and stealth.</li>
+<li><b>Build your money</b>Deliveries, taxi fares, races, robberies and businesses that earn while you play.</li>
+</ul>
+<div class="strip" tabindex="0" aria-label="Zel screenshots">
+<img src="hd/zl-2.jpg" width="1310" height="720" alt="Zel City streets by day" loading="lazy">
+<img src="hd/zl-1.jpg" width="1310" height="720" alt="Zel City at night with neon lights" loading="lazy">
+<img src="hd/zl-3.jpg" width="1310" height="720" alt="Driving through an intersection" loading="lazy">
+<img src="hd/zl-4.jpg" width="1310" height="720" alt="Havenbrook at night" loading="lazy">
+<img src="hd/zl-5.jpg" width="1310" height="720" alt="Aerial view of the open world" loading="lazy">
+</div>
+</div>
+</div></div></section>
+<section class="chapter" id="ch-hw" aria-labelledby="cht-hw"><div class="w ch-in"><div class="ch-card c-hw">
+<div class="chips"><span>World 3 · Health app</span><span>Android</span><span>No account needed</span></div>
+<h2 id="cht-hw">Hwelth</h2>
+<p class="ch-tag">Food, fasting, water, weight and steps, kept on your phone.</p>
+<p>A tracker built so your information stays on your device. No account, no server, no ads and no analytics.</p>
+<div class="more">
+<ul class="feat">
+<li><b>Log food quickly</b>Search Indian dishes, packaged foods and the USDA database, or scan a label or barcode.</li>
+<li><b>Track your day</b>Calories, macros, water, fasts, weigh-ins and steps, with reminders you choose.</li>
+<li><b>Photos stay on the phone</b>Label reading and food guesses run on the device and are never uploaded.</li>
+</ul>
+<div class="strip" tabindex="0" aria-label="Hwelth screenshots">
+<img src="hd/hw-1.jpg" width="720" height="1600" alt="Hwelth today screen with calories and macros" loading="lazy">
+<img src="hd/hw-4.jpg" width="720" height="1600" alt="Logging a portion in katori, roti or plate" loading="lazy">
+<img src="hd/hw-2.jpg" width="720" height="1600" alt="Intermittent fasting timer" loading="lazy">
+<img src="hd/hw-3.jpg" width="720" height="1600" alt="Weight trend chart" loading="lazy">
+</div>
+<a class="more-link" href="https://github.com/azezal1/Hwelth-Privacypolicy">Read the privacy policy ↗</a>
+</div>
+</div></div></section>
+
+
+
+<style>
+.contact{padding-top:120px;padding-bottom:110px;position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:center}.contact>*{align-self:flex-start}.contact .mail{max-width:100%}
+.contact h2{font-size:clamp(48px,9vw,128px);font-weight:800;letter-spacing:-.04em;margin:16px 0 26px}
+.mail{display:inline-block;text-shadow:none!important;font:800 clamp(20px,4.4vw,52px) var(--d);text-decoration:none;overflow-wrap:anywhere;background:linear-gradient(100deg,var(--ice),var(--violet),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;border-bottom:3px solid var(--violet);padding-bottom:6px}
+.copy{margin-left:14px;vertical-align:middle;font:600 12px var(--m);letter-spacing:.14em;text-transform:uppercase;padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#ffffff08;color:var(--ink);cursor:pointer}
+.copy:hover{border-color:var(--ice)}.contact-wrap{position:relative;z-index:1}.contact h2,.contact .mail{text-shadow:0 4px 30px #07060f}
+footer.w{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-block:28px 64px;border-top:1px solid var(--line);font:400 12px var(--m);letter-spacing:.12em;color:var(--muted)}
+.foot-wrap{background:#07060f;position:relative;z-index:1}
+</style>
+<div class="contact-wrap"><section class="w contact" id="contact">
+<p class="kicker">Contact</p>
+<h2>Say hello</h2>
+<p class="muted" style="margin-bottom:22px">Questions, feedback or a bug report: write to us.</p>
+<a class="mail" href="mailto:zezalgames@gmail.com" data-hover>zezalgames@gmail.com</a><button type="button" class="copy" id="copy" data-hover>Copy</button>
+</section></div>
+</main>
+<div class="foot-wrap"><footer class="w"><span>© 2026 ZEZALGAMES</span><span>TETHERDASH · ZEL · HWELTH</span></footer></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+(function(){
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* smooth scrolling */
+let lenis=null;
+if(window.Lenis&&!RM){try{lenis=new Lenis({lerp:.085,smoothWheel:true,wheelMultiplier:.9});(function r(t){lenis.raf(t);requestAnimationFrame(r)})(performance.now());
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;const id=a.getAttribute('href');const el=id.length>1&&document.querySelector(id);if(el){e.preventDefault();lenis.scrollTo(id==='#top'?0:el,{duration:1.6})}})}catch(e){lenis=null}}
+window.ZGlenis=lenis;
+/* text scramble */
+const CH='ZEZAL01#<>/\\[]=+*?';
+function scramble(el,txt,dur){if(RM){el.textContent=txt;return}const t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/dur);let o='';for(let i=0;i<txt.length;i++){o+=(i/txt.length<p||txt[i]===' ')?txt[i]:CH[(Math.random()*CH.length)|0]}el.textContent=o;if(p<1)requestAnimationFrame(f)})(t0)}
+/* loader: world.js reports progress; a failsafe always opens the page */
+const ldn=document.getElementById('ldn'),ldb=document.getElementById('ldb'),ldEl=document.getElementById('loader'),ldm=document.getElementById('ldm'),ldg=document.getElementById('ldg');
+const ZP=['#######','....##.','...##..','..##...','.##....','##.....','#######'],cells=[],zc=[];
+for(let r=0;r<7;r++)for(let c=0;c<7;c++){const i=document.createElement('i');ldg.appendChild(i);cells.push(i);if(ZP[r][c]==='#'){i.classList.add('z');zc.push(i)}}
+const ZCOL=['#7b5cff','#9b6bff','#c46bff','#ff6b9d','#ff8a6b','#ffb05a','#ffc94a'];
+const ZGL=window.ZGL={p:0,shown:0,fin:false,set(v){this.p=Math.max(this.p,Math.min(100,v))},msg(t){scramble(ldm,t,500)},done(){this.fin=true;this.p=100}};
+let lit=0,tw=0;
+(function lt(t){ZGL.shown+=(ZGL.p-ZGL.shown)*(RM?1:.1);if(ZGL.p-ZGL.shown<.4)ZGL.shown=ZGL.p;const n=Math.round(ZGL.shown);
+ldn.textContent=n>=100?'100':String(n).padStart(2,'0');ldb.style.transform='scaleX('+(ZGL.shown/100)+')';
+const want=Math.round(ZGL.shown/100*zc.length);while(lit<want){const el=zc[lit];el.style.background='#f4f2fa';el.classList.add('on');lit++}
+if(!RM&&(t|0)-tw>140){tw=t|0;cells.forEach(c=>c.classList.remove('tw'));const r=cells[(Math.random()*49)|0];if(!r.classList.contains('on'))r.classList.add('tw')}
+if(ZGL.fin&&n>=100){setTimeout(()=>{ldEl.classList.add('out');window.ZGready=true;dispatchEvent(new Event('zg:ready'));document.querySelectorAll('[data-scramble]').forEach((el,i)=>setTimeout(()=>scramble(el,el.dataset.scramble,900),250+i*220));setTimeout(()=>ldEl.classList.add('gone'),1100)},RM?0:380)}else requestAnimationFrame(lt)})(0);
+setTimeout(()=>ZGL.done(),10000);
+document.querySelectorAll('.hud-top nav a').forEach(a=>{const t=a.textContent;a.addEventListener('mouseenter',()=>scramble(a,t,420))});
+/* HUD + cursor */
+const xy=document.getElementById('xy'),sp=document.getElementById('sp'),cur=document.getElementById('cur');
+let cx=-100,cy=-100,tx=-100,ty=-100;
+addEventListener('pointermove',e=>{tx=e.clientX;ty=e.clientY;xy.textContent='X '+String(Math.round(e.clientX)).padStart(4,'0')+' · Y '+String(Math.round(e.clientY)).padStart(4,'0')},{passive:true});
+(function c(){cx+=(tx-cx)*.22;cy+=(ty-cy)*.22;cur.style.transform='translate('+cx+'px,'+cy+'px)';requestAnimationFrame(c)})();
+let overUI=false,over3D=false;const upd=()=>cur.classList.toggle('big',overUI||over3D);
+document.addEventListener('mouseover',e=>{overUI=!!(e.target.closest&&e.target.closest('[data-hover],a,button'));upd()});
+window.ZGcursor=on=>{over3D=on;upd()};
+function onScroll(){const m=document.documentElement.scrollHeight-innerHeight;const v=Math.round(100*scrollY/Math.max(1,m));sp.textContent=(v>=100?'100':String(v).padStart(2,'0'))+'%'}
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* copy email */
+const cp=document.getElementById('copy');cp.onclick=async()=>{try{await navigator.clipboard.writeText('zezalgames@gmail.com');cp.textContent='Copied'}catch(e){cp.textContent='Select the address to copy'}setTimeout(()=>cp.textContent='Copy',2200)};
+
+})();
+</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="world.js"></script>
+</body></html>
